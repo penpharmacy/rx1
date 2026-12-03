@@ -3399,10 +3399,7 @@ const cfg = db.DashboardConfig;
 if (!cfg.sectionOrder) cfg.sectionOrder = ["banner", "kpis", "charts"];
 const visibleCards = (cfg.customKpiCards || []).filter(c => c.visible !== false);
 const visibleCharts = (cfg.showCharts !== false)
-    ? (cfg.customCharts || []).filter(ch =>
-        ch.visible !== false &&
-        ch.id !== 'chart2'
-    )
+    ? (cfg.customCharts || []).filter(ch => ch.visible !== false)
     : [];
 const canSeeLeaderboard = cfg.showLeaderboard !== false && hasPermission('viewLeaderboard');
 
