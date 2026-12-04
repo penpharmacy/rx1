@@ -3416,7 +3416,7 @@ const cfg = db.DashboardConfig;
 if (!cfg.sectionOrder) cfg.sectionOrder = ["banner", "kpis", "charts"];
 const visibleCards = (cfg.customKpiCards || []).filter(c => c.visible !== false);
 const visibleCharts = (cfg.showCharts !== false) ? (cfg.customCharts || []).filter(ch => ch.visible === true) : [];
-const canSeeLeaderboard = cfg.showLeaderboard !== false && hasPermission('viewLeaderboard');
+const canSeeLeaderboard = cfg.showLeaderboard !== false;
     const canEditLeaderboard = hasPermission('editDashboard');
 
 const sectionRenderers = {
@@ -3474,9 +3474,9 @@ const sectionRenderers = {
                     </div>
                     <div class="space-y-2.5" id="miniLeaderboard"></div>
                 </div>
-                ${canSeeLeaderboard ? `<button onclick="switchView('leaderboard')" class="mt-4 w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-semibold hover:bg-blue-50 transition">
-                    ดูอันดับทั้งหมด <i class="fa-solid fa-arrow-right ml-1"></i>
-                </button>` : ''}
+                ${(canSeeLeaderboard && hasPermission('viewLeaderboard')) ? `<button onclick="switchView('leaderboard')" class="mt-4 w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-semibold hover:bg-blue-50 transition">
+    ดูอันดับทั้งหมด <i class="fa-solid fa-arrow-right ml-1"></i>
+</button>` : ''}
             </div>` : ''}
         </div>` : ''
 };
