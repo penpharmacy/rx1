@@ -995,6 +995,13 @@ bannerVia: "#d9f99d",
 bannerTo: "#86efac",
 showCharts: true,
 showLeaderboard: true,
+    leaderboardLimit: 4,
+leaderboardDisplayStyle: "cards",
+leaderboardShowCourse: true,
+leaderboardShowDept: false,
+leaderboardShowAttempts: true,
+leaderboardTitle: "อันดับผู้ทำคะแนนสูงสุด",
+leaderboardBadgeColor: "#2563eb",
 customKpiCards: [
 { id: "kpi1", title: "บทเรียนทั้งหมด", metric: "totalLessons", suffix: " บท", color: "#2563eb", icon: "fa-book-open", imageUrl: "", visible: true },
 { id: "kpi2", title: "คอร์สเรียนที่เปิดสอน", metric: "activeCourses", suffix: " วิชา", color: "#059669", icon: "fa-layer-group", imageUrl: "", visible: true },
@@ -3443,7 +3450,7 @@ ${card.imageUrl
 </div>
 `).join('')}
 </div>` : '',
-charts: () => (visibleCharts.length || canSeeLeaderboard) ? `
+<div class="custom-card bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col justify-between"> <div> || canSeeLeaderboard) ? `
 <div class="grid grid-cols-1 ${canSeeLeaderboard ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-6">
 ${visibleCharts.map((ch, idx) => `
 <div class="${canSeeLeaderboard && idx === 0 ? 'lg:col-span-2' : ''} custom-card bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-100 dark:border-slate-700">
@@ -3486,11 +3493,106 @@ ${dashboardBannerColorUndoStack.length > 0 ? `<button onclick="undoDashboardBann
 <button onclick="resetDashboardBannerColorDefault(false)" class="px-3 py-2 rounded-xl bg-lime-600 hover:bg-lime-700 text-white font-semibold"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> คืนค่าสีแบนเนอร์ตั้งต้น</button>
 <button onclick="promptManageKpiCards()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold"><i class="fa-solid fa-square-plus mr-1"></i> แก้ไข / เพิ่ม / จัดลำดับ การ์ดตัวเลข</button>
 <button onclick="promptManageDashboardCharts()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"><i class="fa-solid fa-chart-pie mr-1"></i> แก้ไข / เพิ่ม / จัดลำดับ แผนภูมิ</button>
+<button onclick="promptCustomizeDashboardLeaderboard()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold"><i class="fa-solid fa-crown mr-1"></i> ปรับแต่งอันดับผู้ทำคะแนนสูงสุด</button>
 </div>
 </div>
 </div>` : ''}
 `;
+if (canSeeLeaderboard && document.getElementById('miniLeaderboard')) {
+const lbLimit = Math.max(1, Math.min(20, Number(cfg.leaderboardLimit) || 4));
+const lbStyle = cfg.leaderboardDisplayStyle || 'cards';
+const lbBadgeColor = cfg.leaderboardBadgeColor || '#2563eb';
+const showCourse = cfg.leaderboardShowCourse !== false;
+const showDept = cfg.leaderboardShowDept === true;
+const showAttempts = cfg.leaderboardShowAttempts !== false;
 
+const topScores = getBestPostScoresPerUserCourse().slice(0, lbLimit);
+const miniHolder = document.getElementById('miniLeaderboard');
+
+if (!topScores.length) {
+miniHolder.innerHTML = '<div class="text-slate-400 text-xs">ยังไม่มีข้อมูลคะแนนสอบ</div>';
+} else if (lbStyle === 'table') {
+miniHolder.innerHTML = `
+<div class="overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-700">
+<table class="w-full text-left text-[11px]">
+<thead class="bg-slate-50 dark:bg-slate-700/70">
+<tr>
+<th class="p-2">#</th>
+<th class="p-2">ชื่อ-สกุล</th>
+${showCourse ? '<th class="p-2">วิชา</th>' : ''}
+<th class="p-2 text-right">คะแนน</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+${topScores.map((s, idx) => {
+const stu = db.Users.find(u => u.UserID === s.StudentID) || { FullName: s.StudentID, Department: '-' };
+const crs = db.Courses.find(c => c.CourseID === s.CourseID) || { CourseName: s.CourseID };
+const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+return `
+<tr>
+<td class="p-2 font-bold">${medal}</td>
+<td class="p-2">
+<div class="font-bold truncate max-w-[115px]">${sanitizeHTML(stu.FullName)}</div>
+${showDept ? `<div class="text-[9px] text-slate-400 truncate max-w-[115px]">${sanitizeHTML(stu.Department || '-')}</div>` : ''}
+</td>
+${showCourse ? `<td class="p-2 text-slate-500 truncate max-w-[90px]">${sanitizeHTML(crs.CourseName)}</td>` : ''}
+<td class="p-2 text-right font-extrabold" style="color:${lbBadgeColor}">${s.Percent}%</td>
+</tr>
+`;
+}).join('')}
+</tbody>
+</table>
+</div>
+`;
+} else if (lbStyle === 'progress') {
+miniHolder.innerHTML = topScores.map((s, idx) => {
+const stu = db.Users.find(u => u.UserID === s.StudentID) || { FullName: s.StudentID, Department: '-' };
+const crs = db.Courses.find(c => c.CourseID === s.CourseID) || { CourseName: s.CourseID };
+const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+const subParts = [];
+if (showDept && stu.Department) subParts.push(stu.Department);
+if (showCourse) subParts.push(crs.CourseName);
+if (showAttempts) subParts.push(`สอบ ${s.attempts} ครั้ง`);
+return `
+<div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-700/50 space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
+<span class="font-bold shrink-0">${medal}</span>
+<span class="font-bold text-xs truncate">${sanitizeHTML(stu.FullName)}</span>
+</div>
+<span class="text-xs font-extrabold shrink-0" style="color:${lbBadgeColor}">${s.Percent}%</span>
+</div>
+<div class="w-full h-1.5 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden">
+<div class="h-full rounded-full transition-all" style="width:${Math.min(100, Number(s.Percent) || 0)}%; background-color:${lbBadgeColor}"></div>
+</div>
+${subParts.length ? `<div class="text-[10px] text-slate-400 truncate">${sanitizeHTML(subParts.join(' • '))}</div>` : ''}
+</div>
+`;
+}).join('');
+} else {
+miniHolder.innerHTML = topScores.map((s, idx) => {
+const stu = db.Users.find(u => u.UserID === s.StudentID) || { FullName: s.StudentID, Department: '-' };
+const crs = db.Courses.find(c => c.CourseID === s.CourseID) || { CourseName: s.CourseID };
+const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+const subParts = [];
+if (showDept && stu.Department) subParts.push(stu.Department);
+if (showCourse) subParts.push(crs.CourseName);
+if (showAttempts) subParts.push(`สอบ ${s.attempts} ครั้ง`);
+return `
+<div class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-700/50">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="font-bold shrink-0">${medal}</span>
+<div class="min-w-0">
+<div class="font-bold text-xs truncate">${sanitizeHTML(stu.FullName)}</div>
+${subParts.length ? `<div class="text-[10px] text-slate-400 truncate max-w-[165px]">${sanitizeHTML(subParts.join(' • '))}</div>` : ''}
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] shrink-0" style="background-color:${lbBadgeColor}1a; color:${lbBadgeColor}">${s.Percent}%</span>
+</div>
+`;
+}).join('');
+}
+}
 if (canSeeLeaderboard && document.getElementById('miniLeaderboard')) {
 const topScores = getBestPostScoresPerUserCourse().slice(0, 4);
 document.getElementById('miniLeaderboard').innerHTML = topScores.map((s, idx) => {
@@ -4239,7 +4341,79 @@ syncGlobalSettingsToCloud();
 renderDashboardView(document.getElementById('mainViewContent'));
 promptManageDashboardCharts();
 }
-
+function promptCustomizeDashboardLeaderboard() {
+if (!hasPermission('editDashboard')) return;
+const cfg = db.DashboardConfig;
+Swal.fire({
+title: 'ปรับแต่งแถบอันดับผู้ทำคะแนนสูงสุดบนแดชบอร์ด',
+width: 560,
+html: `
+<div class="text-left text-xs space-y-3">
+<label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 font-bold text-amber-900">
+<input type="checkbox" id="lbDashShowChk" ${cfg.showLeaderboard !== false ? 'checked' : ''} class="w-4 h-4 rounded">
+แสดงกล่อง "อันดับผู้ทำคะแนนสูงสุด" บนหน้าแดชบอร์ด
+</label>
+<div class="grid grid-cols-2 gap-2.5">
+<div>
+<label class="font-bold block mb-1">หัวข้อกล่องอันดับคะแนน</label>
+<input id="lbDashTitleInput" type="text" value="${sanitizeHTML(cfg.leaderboardTitle || 'อันดับผู้ทำคะแนนสูงสุด')}" class="w-full px-3 py-2 rounded-xl border">
+</div>
+<div>
+<label class="font-bold block mb-1">จำนวนอันดับที่แสดง (คน)</label>
+<select id="lbDashLimitSelect" class="w-full px-3 py-2 rounded-xl border">
+${[3, 4, 5, 8, 10].map(n => `<option value="${n}" ${(Number(cfg.leaderboardLimit) || 4) === n ? 'selected' : ''}>แสดง ${n} อันดับแรก (Top ${n})</option>`).join('')}
+</select>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-2.5">
+<div>
+<label class="font-bold block mb-1">รูปแบบการแสดงผลแถบด้านข้าง</label>
+<select id="lbDashStyleSelect" class="w-full px-3 py-2 rounded-xl border">
+<option value="cards" ${(cfg.leaderboardDisplayStyle || 'cards') === 'cards' ? 'selected' : ''}>การ์ดรายการพร้อมเหรียญ (Cards)</option>
+<option value="progress" ${cfg.leaderboardDisplayStyle === 'progress' ? 'selected' : ''}>แถบหลอดคะแนน (Progress Bars)</option>
+<option value="table" ${cfg.leaderboardDisplayStyle === 'table' ? 'selected' : ''}>ตารางรายชื่อกระชับ (Compact Table)</option>
+</select>
+</div>
+<div>
+<label class="font-bold block mb-1">สีป้ายคะแนน / แถบกราฟ</label>
+<input id="lbDashColorInput" type="color" value="${cfg.leaderboardBadgeColor || '#2563eb'}" class="w-full h-9 rounded-xl border cursor-pointer">
+</div>
+</div>
+<div class="p-3 rounded-2xl bg-slate-50 border space-y-2">
+<div class="font-bold text-slate-700">รายละเอียดข้อมูลที่ต้องการแสดงใต้ชื่อผู้เรียน:</div>
+<label class="flex items-center gap-2"><input type="checkbox" id="lbDashShowCourse" ${cfg.leaderboardShowCourse !== false ? 'checked' : ''} class="w-4 h-4 rounded"> แสดงชื่อรายวิชาที่ทำคะแนนสูงสุด</label>
+<label class="flex items-center gap-2"><input type="checkbox" id="lbDashShowDept" ${cfg.leaderboardShowDept === true ? 'checked' : ''} class="w-4 h-4 rounded"> แสดงแผนก / หน่วยงานในโรงพยาบาล</label>
+<label class="flex items-center gap-2"><input type="checkbox" id="lbDashShowAttempts" ${cfg.leaderboardShowAttempts !== false ? 'checked' : ''} class="w-4 h-4 rounded"> แสดงจำนวนครั้งที่เข้าสอบ</label>
+</div>
+</div>
+`,
+showCancelButton: true,
+confirmButtonText: 'บันทึกการตั้งค่าอันดับคะแนน',
+cancelButtonText: 'ยกเลิก',
+confirmButtonColor: '#d97706',
+preConfirm: () => {
+const popup = Swal.getPopup();
+return {
+showLeaderboard: popup.querySelector('#lbDashShowChk').checked,
+leaderboardTitle: (popup.querySelector('#lbDashTitleInput').value || '').trim() || 'อันดับผู้ทำคะแนนสูงสุด',
+leaderboardLimit: Number(popup.querySelector('#lbDashLimitSelect').value) || 4,
+leaderboardDisplayStyle: popup.querySelector('#lbDashStyleSelect').value || 'cards',
+leaderboardBadgeColor: popup.querySelector('#lbDashColorInput').value || '#2563eb',
+leaderboardShowCourse: popup.querySelector('#lbDashShowCourse').checked,
+leaderboardShowDept: popup.querySelector('#lbDashShowDept').checked,
+leaderboardShowAttempts: popup.querySelector('#lbDashShowAttempts').checked
+};
+}
+}).then(res => {
+if (res.isConfirmed && res.value) {
+Object.assign(cfg, res.value);
+saveDB();
+syncGlobalSettingsToCloud();
+renderDashboardView(document.getElementById('mainViewContent'));
+showNonBlockingToast('บันทึกการตั้งค่าอันดับผู้ทำคะแนนสูงสุดเรียบร้อยแล้ว', 'success');
+}
+});
+}
 // ==================== VIEW 2: CLASSROOM & STRICT LESSON PLAYER ====================
 let currentClassroomCat = 'ALL';
 let currentClassroomSearch = '';
